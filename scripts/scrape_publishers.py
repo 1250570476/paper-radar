@@ -175,17 +175,29 @@ def scrape_feed(journal: dict) -> list[dict]:
             return " ".join("".join(node.itertext()).split())
 
         title = field("title")
-        link_node = next((child for child in item.iter() if child.tag.split("}")[-1] == "link"), None)
+        link_node = next(
+            (child for child in item
+             if child.tag.split("}")[-1] == "link" and child.get("rel", "alternate") == "alternate"),
+            None,
+        )
         url = (link_node.get("href", "") if link_node is not None else "") or field("link")
         url = url or next((value for key, value in item.attrib.items() if key.split("}")[-1] == "about"), "")
         published = parse_date(field("date") or field("pubDate") or field("published") or field("updated"))
         if not title or not url or (published and published < CUTOFF):
             continue
+        url = urljoin(feed_url, url)
         summary_html = field("description") or field("summary") or field("content")
         image_url = feed_image(item, summary_html, url)
         summary = BeautifulSoup(summary_html, "html.parser").get_text(" ", strip=True)
         doi = field("doi") or field("identifier")
         doi = re.sub(r"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)", "", doi, flags=re.I).strip()
+        if not doi:
+            # Atom IDs and RSS GUIDs can be DOIs, but also carry unrelated identifiers.
+            for identifier in (field("id"), field("guid")):
+                candidate = re.sub(r"^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)", "", identifier, flags=re.I)
+                if re.fullmatch(r"10\.\d{4,9}/\S+", candidate):
+                    doi = candidate
+                    break
         if journal.get("enrich_articles", True) and (not summary or not doi):
             detail_summary, detail_doi, detail_image = article_details(url)
             summary = summary or detail_summary
