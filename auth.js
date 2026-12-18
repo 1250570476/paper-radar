@@ -12,6 +12,13 @@ const authRedirectUrl = new URL("./", window.location.href).href;
 let mode = "signup";
 let session = readSession();
 let profileExists = null;
+let recoveryToken = "";
+let recoveryOpen = false;
+const recoveryPanel = document.querySelector("#recovery-panel");
+const recoveryForm = document.querySelector("#recovery-form");
+const recoveryStatus = document.querySelector("#recovery-status");
+const recoveryEmail = document.querySelector("#recovery-email");
+const recoveryPassword = document.querySelector("#recovery-password");
 const normalizeFrequency = value => value === "weekly" ? "weekly" : "daily";
 
 function readSession() {
@@ -44,6 +51,7 @@ function setMode(nextMode) {
   document.querySelector("#account-title").textContent = signingUp ? "Create your CatchPapers account" : "Sign in to CatchPapers";
   document.querySelector("#account-intro").textContent = signingUp ? "Save your research setup and receive relevant new-paper alerts." : "Continue to your personalized research feed and alert settings.";
   document.querySelector("#auth-submit").textContent = signingUp ? "Create account" : "Sign in";
+  document.querySelector("#forgot-password").classList.toggle("hidden", signingUp);
   document.querySelector("#alert-frequency-field").classList.toggle("hidden", !signingUp);
   document.querySelector("#auth-password").autocomplete = signingUp ? "new-password" : "current-password";
   setStatus("");
@@ -59,9 +67,9 @@ function saveSession(nextSession) {
   window.dispatchEvent(new CustomEvent("paperflare:session", { detail: { session } }));
 }
 
-async function authRequest(path, body, accessToken = "") {
+async function authRequest(path, body, accessToken = "", method = "POST") {
   const response = await fetch(`${config.supabaseUrl}/auth/v1${path}`, {
-    method: "POST",
+    method,
     headers: {
       "Content-Type": "application/json",
       apikey: config.supabaseAnonKey,
@@ -158,9 +166,11 @@ function updateFrequencyLabel(frequency, enabled = true) {
 
 function updateAccountView() {
   const user = session?.user;
-  authForms.classList.toggle("hidden", Boolean(user));
-  accountPanel.classList.toggle("hidden", !user);
-  accountButton.textContent = user ? "My account" : "Create account";
+  authForms.classList.toggle("hidden", recoveryOpen || Boolean(user));
+  accountPanel.classList.toggle("hidden", recoveryOpen || !user);
+  recoveryPanel.classList.toggle("hidden", !recoveryOpen);
+  dialog.setAttribute("aria-labelledby", recoveryOpen ? "recovery-title" : user ? "account-panel-title" : "account-title");
+  accountButton.textContent = user ? "My account" : "Register / Sign In";
   if (!user) return;
   document.querySelector("#account-email").textContent = user.email || "Signed in";
   updateFrequencyLabel(normalizeFrequency(user.user_metadata?.alert_frequency));
@@ -189,8 +199,11 @@ async function submitAuth(event) {
       window.paperFlareTrack?.(completedMode === "signup" ? "sign_up" : "login", { method: "email" });
     } else {
       window.paperFlareTrack?.("sign_up_submitted", { method: "email" });
+      const alreadyRegistered = Array.isArray(data.user?.identities) && data.user.identities.length === 0;
       setMode("signin");
-      setStatus("Account created. Check your inbox and confirm your email before signing in.", "success");
+      setStatus(alreadyRegistered
+        ? "If you already have an account, sign in or use Forgot password."
+        : "Check your inbox to confirm your email before signing in.", "success");
     }
   } catch (error) {
     setStatus(error.message, "error");
@@ -199,10 +212,76 @@ async function submitAuth(event) {
   }
 }
 
+function showRecovery(token = "") {
+  recoveryOpen = true;
+  recoveryToken = token;
+  const resetting = Boolean(token);
+  document.querySelector("#recovery-title").textContent = resetting ? "Reset your password" : "Forgot password?";
+  document.querySelector("#recovery-email-field").classList.toggle("hidden", resetting);
+  document.querySelector("#recovery-password-field").classList.toggle("hidden", !resetting);
+  document.querySelector("#recovery-submit").textContent = resetting ? "Update password" : "Send reset link";
+  recoveryPassword.value = "";
+  recoveryPassword.required = resetting;
+  recoveryEmail.value = document.querySelector("#auth-email").value.trim();
+  recoveryEmail.required = !resetting;
+  recoveryStatus.textContent = "";
+  updateAccountView();
+  openAccount();
+  (resetting ? recoveryPassword : recoveryEmail).focus();
+}
+
+function leaveRecovery() {
+  recoveryToken = "";
+  recoveryOpen = false;
+  recoveryPassword.value = "";
+  setMode("signin");
+  updateAccountView();
+}
+
+async function submitRecovery(event) {
+  event.preventDefault();
+  if (!isConfigured()) {
+    recoveryStatus.textContent = "Password recovery is temporarily unavailable.";
+    return;
+  }
+  const button = document.querySelector("#recovery-submit");
+  const token = recoveryToken;
+  button.disabled = true;
+  recoveryStatus.textContent = token ? "Updating password…" : "Sending reset link…";
+  try {
+    if (token) {
+      await authRequest("/user", { password: recoveryPassword.value }, token, "PUT");
+      if (recoveryToken !== token) return;
+      saveSession(null);
+      leaveRecovery();
+      setStatus("Password updated. Sign in with your new password.", "success");
+    } else {
+      await authRequest(`/recover?redirect_to=${encodeURIComponent(authRedirectUrl)}`, { email: recoveryEmail.value.trim() });
+      recoveryStatus.textContent = "If an account exists for this email, you will receive a password reset link.";
+    }
+  } catch (error) {
+    recoveryStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function restoreConfirmationSession() {
   const callback = new URLSearchParams(window.location.hash.slice(1));
   const accessToken = callback.get("access_token");
+  if (callback.has("error_description")) {
+    window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+    setMode("signin");
+    setStatus(callback.get("error_description"), "warning");
+    openAccount();
+    return false;
+  }
   if (!accessToken || !isConfigured()) return false;
+  if (callback.get("type") === "recovery") {
+    window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+    showRecovery(accessToken);
+    return true;
+  }
   try {
     const response = await fetch(`${config.supabaseUrl}/auth/v1/user`, {
       headers: { apikey: config.supabaseAnonKey, Authorization: `Bearer ${accessToken}` }
@@ -284,7 +363,7 @@ async function deleteAccount() {
 
 function openAccount() {
   updateAccountView();
-  if (session?.user) loadAccountSettings();
+  if (session?.user && !recoveryOpen) loadAccountSettings();
   if (!dialog.open) dialog.showModal();
 }
 
@@ -316,13 +395,19 @@ dialog.addEventListener("click", event => { if (event.target === dialog) dialog.
 signupTab.addEventListener("click", () => setMode("signup"));
 signinTab.addEventListener("click", () => setMode("signin"));
 form.addEventListener("submit", submitAuth);
+document.querySelector("#forgot-password").addEventListener("click", () => showRecovery());
+document.querySelector("#back-to-signin").addEventListener("click", leaveRecovery);
+recoveryForm.addEventListener("submit", submitRecovery);
 document.querySelector("#account-settings-form").addEventListener("submit", saveSettings);
 document.querySelector("#delete-account-button").addEventListener("click", deleteAccount);
 document.querySelector("#signout-button").addEventListener("click", async () => {
   try { if (isConfigured() && session?.access_token) await authRequest("/logout", null, session.access_token); }
   catch (error) { console.warn("Remote sign-out failed; clearing the local session.", error); }
   saveSession(null);
-  dialog.close();
+  localStorage.removeItem("paper-radar-profile-v2");
+  localStorage.removeItem("paper-radar-profile-v1");
+  localStorage.removeItem("paper-radar-saved");
+  window.location.reload();
 });
 
 window.paperFlareAuth = {

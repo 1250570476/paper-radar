@@ -92,7 +92,7 @@ function profileModel() {
   const interests = clean(state.profile.interests);
   const cv = clean((state.profile.cvText || "").slice(0, 30000));
   const explicitPhrases = String(state.profile.interests || "").split(/[,;\n]/).map(clean).filter(value => value.length >= 4);
-  const explicitTerms = frequentTerms(interests, 30);
+  const explicitTerms = frequentTerms(interests || cv, 30);
   const activeFamilies = conceptFamilies.filter(family => family.terms.some(term => hasExact(`${interests} ${cv}`, term))).map(family => ({
     ...family,
     priority: family.terms.some(term => hasExact(interests, term)) ? 3 : 1
@@ -197,7 +197,8 @@ async function syncProfileFromAccount() {
       await syncProfileToAccount();
       return;
     }
-    state.profile.interests = remote.interests || state.profile.interests;
+    state.profile.interests = remote.interests || "";
+    state.profile.setupComplete = Boolean(state.profile.interests || state.profile.cvText);
     state.profile.excluded = remote.excluded || "";
     const selected = new Set(remote.favorite_journal_ids || []);
     state.profile.favoriteJournals = state.journals.filter(journal => selected.has(journal.id));
@@ -235,13 +236,24 @@ function migrateFavorites() {
   saveProfile();
 }
 
-function showView(name) {
-  $$(".view").forEach(view => view.classList.toggle("hidden", view.id !== `${name}-view`));
-  $$(".nav-button").forEach(button => button.classList.toggle("active", button.dataset.view === name));
-  if (name === "journals") renderFavorites();
+function updateSetupAction() {
+  const ready = state.profile.setupComplete ?? Boolean(state.profile.interests);
+  $("#catch-button").classList.toggle("hidden", ready);
+  $("#refresh-button").classList.toggle("hidden", !ready);
+  $("#edit-setup").classList.toggle("hidden", !ready);
 }
 
-$$(".nav-button").forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
+function showView(name) {
+  $$(".view").forEach(view => view.classList.toggle("hidden", view.id !== `${name}-view`));
+  if (name === "journals") {
+    renderFavorites();
+    searchJournals();
+  }
+  $("#main-content").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+$$("[data-view]").forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
 $$("[data-go-profile]").forEach(button => button.addEventListener("click", () => showView("profile")));
 $$("[data-go-journals]").forEach(button => button.addEventListener("click", () => showView("journals")));
 
@@ -263,13 +275,13 @@ function populateProfile() {
   $("#interests").value = state.profile.interests;
   $("#excluded").value = state.profile.excluded;
   updateFavoriteSummaries();
+  updateSetupAction();
 }
 
 function updateFavoriteSummaries() {
   const count = state.profile.favoriteJournals.length;
   $("#favorites-count").textContent = `${count} journal${count === 1 ? "" : "s"} selected`;
-  $("#profile-journal-summary").textContent = count ? `${count} favorite journal${count === 1 ? "" : "s"} will restrict your feed.` : "No favorites yet; search will use every supported journal.";
-  $("#journal-warning").classList.toggle("hidden", count > 0);
+  $("#journal-warning").classList.toggle("hidden", !state.profile.setupComplete || count > 0);
 }
 
 function journalCard(journal, { favorite = false } = {}) {
@@ -293,6 +305,7 @@ function bindJournalButtons(container, journals) {
     saveProfile();
     syncProfileToAccount();
     renderFavorites();
+    searchJournals();
   }));
 }
 
@@ -306,14 +319,19 @@ function renderFavorites() {
 }
 
 function searchJournals() {
-  const query = clean($("#journal-search").value);
-  const results = query ? state.journals.filter(journal => clean(`${journal.title} ${journal.publisher} ${journal.issn || ""}`).includes(query)) : state.journals;
+  const terms = clean($("#journal-search").value).split(" ").filter(Boolean);
+  const results = state.journals.filter(journal => {
+    const issn = [journal.issn, journal.print_issn, journal.eissn].flat().filter(Boolean).join(" ");
+    const searchable = clean(`${journal.title} ${journal.publisher} ${issn} ${issn.replaceAll("-", "")}`);
+    return terms.every(term => searchable.includes(term));
+  });
   $("#journal-results").innerHTML = results.length ? results.map(journal => journalCard(journal, { favorite: state.profile.favoriteJournals.some(item => item.id === journal.id) })).join("") : `<div class="empty compact"><h3>No supported journal found</h3><p>Try a shorter journal title.</p></div>`;
   bindJournalButtons($("#journal-results"), results);
   $("#journal-search-status").textContent = `${results.length} direct publisher source${results.length === 1 ? "" : "s"}`;
 }
 
 $("#journal-search-button").addEventListener("click", searchJournals);
+$("#journal-search").addEventListener("input", searchJournals);
 $("#journal-search").addEventListener("keydown", event => {
   if (event.key === "Enter") { event.preventDefault(); searchJournals(); }
 });
@@ -342,25 +360,49 @@ $("#cv-file").addEventListener("change", async event => {
   }
   $("#file-label").textContent = `Reading ${file.name}…`;
   try {
-    $("#cv-text").value = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf") ? await extractPdf(file) : await file.text();
+    const name = file.name.toLowerCase();
+    let text;
+    if (name.endsWith(".docx")) {
+      const { extractDocx } = await import("./cv-docx.js");
+      text = await extractDocx(file);
+    } else {
+      text = file.type === "application/pdf" || name.endsWith(".pdf") ? await extractPdf(file) : await file.text();
+    }
+    if (event.target.files[0] !== file) return;
+    if (!text.trim()) throw new Error("No readable text found. Paste your CV text below.");
+    $("#cv-text").value = text;
     $("#file-label").textContent = file.name;
   } catch (error) {
+    if (event.target.files[0] !== file) return;
     $("#file-label").textContent = error.message || "Could not extract this file. Paste its text below.";
     console.error(error);
   }
 });
 
-$("#profile-form").addEventListener("submit", async event => {
+$("#profile-form").addEventListener("submit", event => {
   event.preventDefault();
   state.profile.cvText = $("#cv-text").value.trim();
   state.profile.interests = $("#interests").value.trim();
   state.profile.excluded = $("#excluded").value.trim();
+  if (!state.profile.interests && !state.profile.cvText) {
+    $("#save-status").textContent = "Add your research interests or CV text to continue.";
+    return;
+  }
+  $("#save-status").textContent = "";
+  state.profile.setupComplete ??= !$("#edit-setup").classList.contains("hidden");
   saveProfile();
-  $("#save-status").textContent = window.paperFlareAuth?.isSignedIn() ? "Syncing profile…" : "Profile saved in this browser";
-  await syncProfileToAccount({ showStatus: true });
-  setTimeout(() => { $("#save-status").textContent = ""; }, 2600);
+  showView("journals");
+});
+
+$("#finish-setup").addEventListener("click", () => {
+  state.profile.setupComplete = true;
+  saveProfile();
+  syncProfileToAccount();
+  updateFavoriteSummaries();
+  updateSetupAction();
+  $("#profile-warning").classList.add("hidden");
+  $("#feed-status").textContent = "Research setup saved. Search for new papers when you are ready.";
   showView("feed");
-  $("#feed-status").textContent = "Profile saved. Check for new papers when you are ready.";
 });
 
 function openScan() {
@@ -463,10 +505,11 @@ function renderStarredPapers() {
 let searchInFlight = false;
 async function searchPapers() {
   if (searchInFlight) return;
-  if (!state.profile.interests) {
+  if (!state.profile.interests && !state.profile.cvText) {
     $("#profile-warning").classList.remove("hidden");
     return;
   }
+  showPaperTab("relevant");
   searchInFlight = true;
   $("#profile-warning").classList.add("hidden");
   $("#refresh-button").disabled = true;
@@ -527,12 +570,13 @@ async function initialize() {
   try {
     await loadPublisherData();
     renderFavorites();
+    if (!$("#journals-view").classList.contains("hidden")) searchJournals();
     await syncProfileFromAccount();
   } catch (error) {
     $("#feed-status").textContent = "Publisher index is being prepared. Try again shortly.";
     console.error(error);
   }
-  if (!state.profile.interests) $("#profile-warning").classList.remove("hidden");
+  updateSetupAction();
 }
 
 window.addEventListener("paperflare:session", event => {

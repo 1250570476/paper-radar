@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="description" content="CatchPapers monitors the journals you trust and alerts you when newly published research matches your work." />
-  <meta name="theme-color" content="#1f684f" />
+  <meta name="theme-color" content="#5737ad" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="CatchPapers — Catch every paper that matters" />
   <meta property="og:description" content="Newly published research, matched to your interests and delivered without the noise." />
@@ -25,59 +25,55 @@
   <link rel="stylesheet" href="styles.css?v=favorite-tabs-1" />
   <link rel="stylesheet" href="progress.css?v=1" />
   <link rel="stylesheet" href="paperflare.css?v=3" />
+  <link rel="stylesheet" href="redesign.css?v=1" />
 </head>
-<body>
+<body class="redesign">
   <a class="skip-link" href="#main-content">Skip to content</a>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="CatchPapers home"><span class="brand-mark" aria-hidden="true"></span><span>CatchPapers</span></a>
-    <div class="top-actions">
-      <nav aria-label="Primary navigation">
-        <button class="nav-button active" data-view="feed">My papers</button>
-        <button class="nav-button" data-view="journals">Journals</button>
-        <button class="nav-button" data-view="profile">Research profile</button>
-      </nav>
-      <button id="account-button" class="account-button" type="button">Create account</button>
-    </div>
+  <header class="cp-bar">
+    <button class="cp-brand" type="button" data-view="feed"><span class="cp-logo"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></svg></span>CatchPapers</button>
+    <button class="cp-quiet" type="button" id="account-button">Register / Sign In</button>
   </header>
 
-  <main id="main-content">
+  <main id="main-content" tabindex="-1">
     <section id="feed-view" class="view">
-      <div class="hero">
-        <div><p class="eyebrow">YOUR FIELD, ALWAYS WITHIN REACH</p><h1>Catch every paper<br><span>that matters.</span></h1>
-        <p>CatchPapers monitors the journals you trust, detects newly published work, and matches it to your research interests—so the right paper reaches you while it is still new.</p>
-        <div class="hero-actions"><button id="refresh-button" class="primary">Check new papers</button><button class="secondary" type="button" data-open-account>Create free account</button></div></div>
-        <div class="flare-visual" aria-hidden="true"><span class="flare-core"></span><span class="flare-ring ring-one"></span><span class="flare-ring ring-two"></span><i class="flare-dot dot-one"></i><i class="flare-dot dot-two"></i><i class="flare-dot dot-three"></i><strong>NEW<br>PAPER</strong></div>
-      </div>
-      <div class="value-strip" aria-label="CatchPapers core values">
-        <div><span>01</span><strong>Complete coverage</strong><small>Follow the journals you trust</small></div>
-        <div><span>02</span><strong>Timely discovery</strong><small>See research as it appears</small></div>
-        <div><span>03</span><strong>Personal relevance</strong><small>Only papers connected to your work</small></div>
+      <div class="cp-hero">
+        <h1>Find the papers<br>that <em>matter to you.</em></h1>
+        <p>Our mission is to make it easier for researchers to stay up to date with work that matters to their research.</p>
+        <ol class="cp-process cp-play" aria-label="How CatchPapers works">
+          <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M16 22a4 4 0 0 0-8 0"/><circle cx="12" cy="15" r="3"/></svg></span><span>Set up your research</span></li>
+          <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="18" x="3" y="3" rx="1"/><path d="M7 3v18"/><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"/></svg></span><span>Journals</span></li>
+          <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><span>Catch Papers</span></li>
+        </ol>
+        <button class="cp-primary" type="button" id="catch-button" data-go-profile>Catch <span aria-hidden="true">→</span></button>
+        <button class="cp-primary hidden" type="button" id="refresh-button">Search New Papers</button>
+        <button class="cp-link hidden" type="button" id="edit-setup" data-go-profile>Edit research setup</button>
       </div>
       <div id="profile-warning" class="notice hidden">Add your research interests to generate a personalized feed. <button data-go-profile>Set up profile</button></div>
       <div id="journal-warning" class="notice hidden">Choose favorite journals to restrict your feed. <button data-go-journals>Browse journals</button></div>
-      <div class="paper-tabs" role="tablist" aria-label="Paper collections">
-        <button id="relevant-papers-tab" class="paper-tab active" type="button" role="tab" aria-selected="true" aria-controls="relevant-papers-panel" data-paper-tab="relevant">New &amp; relevant to you</button>
-        <button id="favorite-papers-tab" class="paper-tab" type="button" role="tab" aria-selected="false" aria-controls="favorite-papers-panel" data-paper-tab="favorites">Favorite papers <span id="favorite-tab-count">0</span></button>
+      <div class="paper-tabs cp-tabs" role="tablist" aria-label="Paper collections">
+        <button id="favorite-papers-tab" class="paper-tab active" type="button" role="tab" aria-selected="true" aria-controls="favorite-papers-panel" data-paper-tab="favorites"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></svg>Favorite Papers <span id="favorite-tab-count">0</span></button>
+        <button id="relevant-papers-tab" class="paper-tab" type="button" role="tab" aria-selected="false" aria-controls="relevant-papers-panel" data-paper-tab="relevant"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"/><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"/></svg>Caught Papers</button>
       </div>
-      <section id="relevant-papers-panel" class="paper-tab-panel" role="tabpanel" aria-labelledby="relevant-papers-tab">
+      <section id="relevant-papers-panel" class="paper-tab-panel hidden" role="tabpanel" aria-labelledby="relevant-papers-tab">
         <div class="feed-toolbar"><div><h2>New &amp; relevant to you</h2><p id="feed-status">Ready to check the latest publisher updates.</p></div>
           <label>Time window<select id="days-select"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
         </div>
         <div id="paper-list" class="paper-list"></div>
         <div id="empty-state" class="empty"><div class="radar-icon">✦</div><h3>Your next important paper starts here</h3><p>Define your interests and trusted journals, then let CatchPapers separate the signal from the noise.</p><button class="secondary" data-go-profile>Build my research profile</button></div>
       </section>
-      <section id="favorite-papers-panel" class="paper-tab-panel hidden" role="tabpanel" aria-labelledby="favorite-papers-tab">
-        <div class="feed-toolbar"><div><h2>Favorite papers</h2><p id="favorite-paper-count">0 saved papers</p></div></div>
+      <section id="favorite-papers-panel" class="paper-tab-panel" role="tabpanel" aria-labelledby="favorite-papers-tab">
+        <div class="feed-toolbar"><div><h2 class="visually-hidden">Favorite papers</h2><p id="favorite-paper-count">0 saved papers</p></div></div>
         <div id="favorite-paper-list" class="paper-list"></div>
       </section>
     </section>
 
-    <section id="journals-view" class="view hidden">
-      <div class="section-heading"><p class="eyebrow">YOUR TRUSTED SOURCES</p><h1>Follow the journals that matter</h1><p>Choose the journals CatchPapers should watch. New articles are collected from official publisher pages and checked against your research profile.</p></div>
+    <section id="journals-view" class="view cp-page hidden">
+      <p class="cp-progress">1. Research profile <span aria-hidden="true">→</span> <strong>2. Journals</strong></p>
+      <div class="section-heading"><p class="eyebrow">YOUR TRUSTED SOURCES</p><h1>Choose your journals</h1><p>Choose the journals CatchPapers should watch. New articles are collected from official publisher pages and checked against your research profile.</p></div>
       <article class="panel journal-browser">
         <div class="journal-search-row">
-          <label class="field">Search journals by name or ISSN
-            <input id="journal-search" type="search" placeholder="e.g., Science Robotics, biomaterials, 1945-0877" />
+          <label class="field">Search journals by title, publisher, or ISSN
+            <input id="journal-search" type="search" placeholder="e.g., Science Robotics, Elsevier, 1945-0877" />
           </label>
           <button id="journal-search-button" class="primary" type="button">Search</button>
         </div>
@@ -86,27 +82,24 @@
       </article>
       <div class="favorites-heading"><div><h2>Favorite journals</h2><p id="favorites-count">0 journals selected</p></div><button id="check-journals-button" class="secondary">Reload publisher data</button></div>
       <div id="favorite-journals" class="favorite-journals"></div>
+      <div class="cp-actions"><button class="secondary" type="button" data-go-profile>Back</button><button class="primary" id="finish-setup" type="button">Finish</button></div>
     </section>
 
-    <section id="profile-view" class="view hidden">
-      <div class="section-heading"><p class="eyebrow">PERSONAL RELEVANCE</p><h1>Teach CatchPapers what matters</h1><p>Your scientific interests guide every match. Signed-in users can sync their interests and journal choices across devices; CV files and extracted CV text stay in this browser.</p></div>
+    <section id="profile-view" class="view cp-page hidden">
+      <p class="cp-progress"><strong>1. Research profile</strong> <span aria-hidden="true">→</span> 2. Journals</p>
+      <div class="section-heading"><p class="eyebrow">PERSONAL RELEVANCE</p><h1>Set up your research</h1><p>Your scientific interests guide every match. Signed-in users can sync their interests and journal choices across devices; CV files and extracted CV text stay in this browser.</p></div>
       <form id="profile-form" class="profile-grid">
         <article class="panel">
-          <div class="step"><span>1</span><div><h2>Upload your CV</h2><p>PDF, TXT, or Markdown. Extraction happens locally; your CV is never uploaded to CatchPapers.</p></div></div>
-          <label class="dropzone" for="cv-file"><input id="cv-file" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf" /><strong>Choose a CV file</strong><span id="file-label">or drag it here</span></label>
+          <div class="step"><span>1</span><div><h2>Upload your CV</h2><p>PDF, DOCX, TXT, or Markdown. Extraction happens locally; your CV is never uploaded to CatchPapers.</p></div></div>
+          <label class="dropzone" for="cv-file"><input id="cv-file" type="file" accept=".pdf,.docx,.txt,.md,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" /><strong>Choose a CV file</strong><span id="file-label">or paste its text below</span></label>
           <label class="field">Extracted CV text<textarea id="cv-text" rows="8" placeholder="Extracted text will appear here. You can also paste CV text directly."></textarea></label>
         </article>
         <article class="panel">
           <div class="step"><span>2</span><div><h2>Describe your interests</h2><p>Use specific materials, methods, systems, and applications.</p></div></div>
-          <label class="field">Research interests<textarea id="interests" rows="7" required placeholder="Example: biodegradable magnetic hydrogel microrobots, ultrasound neuromodulation, microfluidics, piezoelectric nanoparticles"></textarea></label>
+          <label class="field">Research interests<textarea id="interests" rows="7" placeholder="Example: biodegradable magnetic hydrogel microrobots, ultrasound neuromodulation, microfluidics, piezoelectric nanoparticles"></textarea></label>
           <label class="field">Keywords to exclude<input id="excluded" placeholder="cancer, astronomy (optional)" /></label>
         </article>
-        <article class="panel journals">
-          <div class="step"><span>3</span><div><h2>Choose journals</h2><p>Journal selection now lives in the searchable Journals page.</p></div></div>
-          <button type="button" class="secondary" data-go-journals>Browse and select journals</button>
-          <p id="profile-journal-summary" class="inline-summary"></p>
-        </article>
-        <div class="form-actions"><span id="save-status"></span><button class="primary" type="submit">Save profile</button></div>
+        <div class="cp-actions form-actions"><button type="button" class="secondary" data-view="feed">Back</button><button class="primary" type="submit">Next</button><span id="save-status" role="status"></span></div>
       </form>
     </section>
   </main>
@@ -124,18 +117,29 @@
       <p class="eyebrow">PERSONAL PAPER ALERTS</p>
       <h2 id="account-title">Create your CatchPapers account</h2>
       <p id="account-intro" class="dialog-intro">Save your research setup and choose how often you want relevant new-paper alerts.</p>
-      <div class="auth-tabs" role="tablist" aria-label="Account options"><button id="signup-tab" class="active" type="button" role="tab" aria-selected="true">Create account</button><button id="signin-tab" type="button" role="tab" aria-selected="false">Sign in</button></div>
+      <div class="auth-tabs" role="tablist" aria-label="Account options"><button id="signup-tab" class="active" type="button" role="tab" aria-selected="true">Register</button><button id="signin-tab" type="button" role="tab" aria-selected="false">Sign In</button></div>
       <form id="auth-form">
         <label class="field">Email address<input id="auth-email" type="email" autocomplete="email" required placeholder="you@university.edu" /></label>
         <label class="field">Password<input id="auth-password" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters" /></label>
         <label id="alert-frequency-field" class="field">Email alert frequency<select id="alert-frequency"><option value="daily" selected>Daily digest</option><option value="weekly">Weekly digest</option></select></label>
+        <button id="forgot-password" class="cp-link hidden" type="button">Forgot password?</button>
         <button id="auth-submit" class="primary auth-submit" type="submit">Create account</button>
         <p id="auth-status" class="auth-status" role="status" aria-live="polite"></p>
       </form>
       <small class="privacy-note">CatchPapers never stores your password. Authentication is handled by Supabase, and email confirmation is required.</small>
     </div>
+    <div id="recovery-panel" class="hidden">
+      <h2 id="recovery-title">Forgot password?</h2>
+      <form id="recovery-form">
+        <label id="recovery-email-field" class="field">Email address<input id="recovery-email" type="email" autocomplete="email" /></label>
+        <label id="recovery-password-field" class="field hidden">New password<input id="recovery-password" type="password" autocomplete="new-password" minlength="8" /></label>
+        <button id="recovery-submit" class="primary" type="submit">Send reset link</button>
+        <p id="recovery-status" class="auth-status" role="status"></p>
+      </form>
+      <button id="back-to-signin" class="cp-link" type="button">Back to Sign In</button>
+    </div>
     <div id="account-panel" class="hidden">
-      <div class="account-heading"><div><p class="eyebrow">YOUR ACCOUNT</p><h2>Welcome to CatchPapers</h2><p id="account-email" class="dialog-intro"></p></div><button id="signout-button" class="logout-button" type="button">Log out</button></div>
+      <div class="account-heading"><div><p class="eyebrow">YOUR ACCOUNT</p><h2 id="account-panel-title">Welcome to CatchPapers</h2><p id="account-email" class="dialog-intro"></p></div><button id="signout-button" class="logout-button" type="button">Log out</button></div>
       <div class="account-benefit"><strong>Alert preference</strong><span id="account-frequency">Daily digest</span></div>
       <form id="account-settings-form" class="account-settings-form">
         <label class="field">Digest frequency<select id="account-alert-frequency"><option value="daily">Daily digest</option><option value="weekly">Weekly digest</option></select></label>
@@ -151,7 +155,7 @@
   <footer><strong>CatchPapers</strong><span>Catch every paper that matters.</span><a href="privacy.html">Privacy</a><small>Research metadata is collected from official journal publisher sources. CV processing stays on your device.</small></footer>
   <script src="analytics.js?v=1"></script>
   <script src="supabase-config.js"></script>
-  <script type="module" src="auth.js?v=3"></script>
-  <script type="module" src="app.js?v=favorite-tabs-1"></script>
+  <script type="module" src="auth.js?v=4"></script>
+  <script type="module" src="app.js?v=redesign-1"></script>
 </body>
 </html>
