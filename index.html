@@ -82,11 +82,15 @@
             </label>
             <button id="journal-search-button" class="primary" type="button">Search</button>
           </div>
-          <div class="catalog-meta"><span id="journal-search-status">Search journals checked directly on their publisher websites.</span><span id="last-checked"></span></div>
+          <div class="catalog-meta">
+            <span id="journal-search-status">Search journals checked directly on their publisher websites.</span>
+            <span id="last-checked"></span>
+            <button id="add-all-journals" class="secondary" type="button" disabled>Add all journals</button>
+          </div>
           <div id="journal-results" class="journal-results"></div>
         </article>
         <section class="panel cp-journal-selection" aria-labelledby="favorite-journals-title">
-          <div class="favorites-heading"><div><h2 id="favorite-journals-title">Favorite journals</h2><p id="favorites-count">0 journals selected</p></div><button id="check-journals-button" class="secondary">Reload publisher data</button></div>
+          <div class="favorites-heading"><div><h2 id="favorite-journals-title">Favorite journals</h2><p id="favorites-count" role="status">0 journals selected</p></div><button id="check-journals-button" class="secondary">Reload publisher data</button></div>
           <div id="favorite-journals" class="favorite-journals"></div>
         </section>
       </div>
@@ -185,6 +189,6 @@
   <script src="analytics.js?v=1"></script>
   <script src="supabase-config.js"></script>
   <script type="module" src="auth.js?v=4"></script>
-  <script type="module" src="app.js?v=landscape-1"></script>
+  <script type="module" src="app.js?v=all-journals-1"></script>
 </body>
 </html>
