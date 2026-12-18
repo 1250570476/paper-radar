@@ -78,7 +78,11 @@ async function authRequest(path, body, accessToken = "", method = "POST") {
     body: body === null ? undefined : JSON.stringify(body)
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.msg || data.message || data.error_description || "Account request failed.");
+  if (!response.ok) {
+    const error = new Error(data.msg || data.message || data.error_description || "Account request failed.");
+    error.code = data.error_code || data.code;
+    throw error;
+  }
   return data;
 }
 
@@ -176,6 +180,16 @@ function updateAccountView() {
   updateFrequencyLabel(normalizeFrequency(user.user_metadata?.alert_frequency));
 }
 
+function authEmailError(error) {
+  if (error.code === "over_email_send_rate_limit") {
+    return "The email sending limit has been reached. Please wait and try again.";
+  }
+  if (error.code === "email_address_not_authorized" || error.code === "email_provider_disabled") {
+    return "CatchPapers could not send an email to this address. Please contact support if the problem continues.";
+  }
+  return error.message;
+}
+
 async function submitAuth(event) {
   event.preventDefault();
   if (!isConfigured()) {
@@ -185,28 +199,37 @@ async function submitAuth(event) {
   const email = document.querySelector("#auth-email").value.trim();
   const password = document.querySelector("#auth-password").value;
   const button = document.querySelector("#auth-submit");
+  const signingUp = mode === "signup";
   button.disabled = true;
-  setStatus(mode === "signup" ? "Creating your account…" : "Signing you in…");
+  setStatus(signingUp ? "Creating your account…" : "Signing you in…");
   try {
     const frequency = document.querySelector("#alert-frequency").value;
-    const data = mode === "signup"
+    const data = signingUp
       ? await authRequest(`/signup?redirect_to=${encodeURIComponent(authRedirectUrl)}`, { email, password, data: { alert_frequency: frequency } })
       : await authRequest("/token?grant_type=password", { email, password });
     if (data.access_token) {
-      const completedMode = mode;
       saveSession(data);
       await loadAccountSettings();
-      window.paperFlareTrack?.(completedMode === "signup" ? "sign_up" : "login", { method: "email" });
-    } else {
+      window.paperFlareTrack?.(signingUp ? "sign_up" : "login", { method: "email" });
+    } else if (signingUp) {
       window.paperFlareTrack?.("sign_up_submitted", { method: "email" });
-      const alreadyRegistered = Array.isArray(data.user?.identities) && data.user.identities.length === 0;
+      const identities = (data.user ?? data).identities;
       setMode("signin");
-      setStatus(alreadyRegistered
-        ? "If you already have an account, sign in or use Forgot password."
-        : "Check your inbox to confirm your email before signing in.", "success");
+      if (Array.isArray(identities) && identities.length > 0) {
+        setStatus("Check your inbox or spam folder for a confirmation link before signing in.", "success");
+      } else {
+        setStatus("This email may already be registered. Sign in or use Forgot password.", "warning");
+      }
+    } else {
+      setStatus("Sign-in could not be completed. Please try again.", "error");
     }
   } catch (error) {
-    setStatus(error.message, "error");
+    if (signingUp && (error.code === "user_already_exists" || error.code === "email_exists" || error.message === "User already registered")) {
+      setMode("signin");
+      setStatus("This email is already registered. Sign in or use Forgot password.", "warning");
+    } else {
+      setStatus(authEmailError(error), "error");
+    }
   } finally {
     button.disabled = false;
   }
@@ -260,7 +283,7 @@ async function submitRecovery(event) {
       recoveryStatus.textContent = "If an account exists for this email, you will receive a password reset link.";
     }
   } catch (error) {
-    recoveryStatus.textContent = error.message;
+    recoveryStatus.textContent = authEmailError(error);
   } finally {
     button.disabled = false;
   }
