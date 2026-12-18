@@ -203,9 +203,6 @@ footer p { text-align: center; }
 .footer-brand { display: flex; align-items: center; gap: 9px; color: var(--ink); }
 .mini-mark { width: 25px; height: 25px; background: repeating-radial-gradient(circle, var(--green) 0 2px, transparent 2.5px 6px, rgba(20,102,78,.35) 6.5px 7.5px, transparent 8px); }
 
-.search-progress { border-color: #cdd8d1 !important; background: var(--card) !important; }
-.scan-head { background: linear-gradient(135deg, #eef7f2, #fff7f2) !important; }
-.scan-stats { grid-template-columns: repeat(2, 1fr) !important; }
 
 @keyframes heroSweep { to { transform: rotate(360deg); } }
 @keyframes signalPulse { 50% { box-shadow: 0 0 0 10px rgba(183,76,45,0), 0 0 20px rgba(183,76,45,.6); } }

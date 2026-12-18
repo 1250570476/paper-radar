@@ -405,42 +405,65 @@ $("#finish-setup").addEventListener("click", () => {
   showView("feed");
 });
 
+const scanDialog = $("#search-progress");
+const scanCancel = $("#scan-cancel");
+const scanResults = $("#scan-results");
+let activeSearch;
+
 function openScan() {
-  $("#search-progress").classList.remove("hidden", "minimized");
-  $(".scan-body").classList.remove("hidden");
-  $("#expand-scan").classList.add("hidden");
-  updateScan({ progress: 2, current: "Preparing selected journals", candidates: 0, matches: 0 });
+  scanDialog.dataset.state = "running";
+  $("#scan-title").textContent = "Searching for papers";
+  scanCancel.textContent = "Cancel search";
+  scanCancel.classList.remove("hidden");
+  scanResults.classList.add("hidden");
+  updateScan({ progress: 0, current: "Preparing journal index", journals: "0 / 0", candidates: 0, matches: 0 });
+  scanDialog.showModal();
 }
 
-function updateScan({ progress, current, candidates, matches }) {
+function updateScan({ progress, current, journals, candidates, matches }) {
   if (progress != null) {
-    const value = Math.max(2, Math.min(100, Math.round(progress)));
-    $("#scan-progress-bar").style.width = `${value}%`;
+    const value = Math.max(0, Math.min(100, Math.round(progress)));
+    $("#scan-progress-bar").value = value;
     $("#scan-percent").textContent = `${value}%`;
-    $("#scan-mini-percent").textContent = `${value}%`;
   }
-  if (current) {
-    $("#scan-current-value").textContent = current;
-    $("#scan-mini-text").textContent = current;
-  }
-  if (candidates != null) $("#scan-candidates").textContent = Number(candidates).toLocaleString();
-  if (matches != null) $("#scan-matches").textContent = Number(matches).toLocaleString();
+  if (current) $("#scan-current-value").textContent = current;
+  if (journals) $("#scan-journals").textContent = journals;
+  if (candidates != null) $("#scan-candidates").textContent = candidates.toLocaleString();
+  if (matches != null) $("#scan-matches").textContent = matches.toLocaleString();
 }
 
-function closeScan() {
-  updateScan({ progress: 100, current: "Search complete" });
-  setTimeout(() => $("#search-progress").classList.add("hidden"), 900);
+function endScan(status) {
+  scanDialog.dataset.state = status;
+  if (status === "complete") {
+    $("#scan-title").textContent = "Search complete";
+    updateScan({ progress: 100, current: "Ranking complete" });
+    scanResults.classList.remove("hidden");
+    scanCancel.classList.add("hidden");
+    scanResults.focus();
+  } else {
+    $("#scan-title").textContent = "Search unavailable";
+    updateScan({ current: "Publisher data could not be loaded. Please try again." });
+    scanCancel.textContent = "Close";
+    scanCancel.focus();
+  }
 }
 
-$("#minimize-scan").addEventListener("click", () => {
-  $("#search-progress").classList.add("minimized");
-  $(".scan-body").classList.add("hidden");
-  $("#expand-scan").classList.remove("hidden");
+function dismissScan() {
+  if (scanDialog.dataset.state === "running") {
+    activeSearch?.abort();
+    $("#feed-status").textContent = "Search canceled.";
+  }
+  scanDialog.close();
+}
+
+scanCancel.addEventListener("click", dismissScan);
+scanDialog.addEventListener("cancel", event => {
+  event.preventDefault();
+  dismissScan();
 });
-$("#expand-scan").addEventListener("click", () => {
-  $("#search-progress").classList.remove("minimized");
-  $(".scan-body").classList.remove("hidden");
-  $("#expand-scan").classList.add("hidden");
+scanResults.addEventListener("click", () => {
+  scanDialog.close();
+  $("#search-results-title").focus();
 });
 
 function renderPapers(ranked) {
@@ -502,48 +525,72 @@ function renderStarredPapers() {
   }));
 }
 
-let searchInFlight = false;
 async function searchPapers() {
-  if (searchInFlight) return;
+  if (activeSearch) return;
   if (!state.profile.interests && !state.profile.cvText) {
     $("#profile-warning").classList.remove("hidden");
     return;
   }
   showPaperTab("relevant");
-  searchInFlight = true;
+  activeSearch = new AbortController();
+  const { signal } = activeSearch;
   $("#profile-warning").classList.add("hidden");
   $("#refresh-button").disabled = true;
   openScan();
+  const minimumDisplay = wait(850);
   try {
+    if (!state.journals.length) await publisherDataReady.catch(() => loadPublisherData(true));
+    signal.throwIfAborted();
+    if (!state.journals.length) throw new Error("The journal index is empty.");
     const days = Number($("#days-select").value);
     const cutoff = Date.now() - days * DAY;
-    const favorites = state.profile.favoriteJournals.length ? state.profile.favoriteJournals : state.journals;
-    const favoriteIds = new Set(favorites.map(journal => journal.id));
+    const journals = state.profile.favoriteJournals.length ? state.profile.favoriteJournals : state.journals;
+    const journalIds = new Set(journals.map(journal => journal.id));
     const model = profileModel();
-    const candidates = [];
+    const byJournal = new Map(journals.map(journal => [journal.id, []]));
+    for (const paper of state.papers) {
+      if (journalIds.has(paper.journal_id) && new Date(paper.published).getTime() >= cutoff) {
+        byJournal.get(paper.journal_id).push(paper);
+      }
+    }
+    const checked = new Map();
     let matches = 0;
 
-    for (let index = 0; index < favorites.length; index += 1) {
-      const journal = favorites[index];
-      const journalPapers = state.papers.filter(paper => paper.journal_id === journal.id && new Date(paper.published).getTime() >= cutoff);
-      candidates.push(...journalPapers);
-      matches = candidates.filter(paper => scorePaper(paper, model)).length;
-      updateScan({ progress: 5 + (index + 1) * 85 / favorites.length, current: journal.title, candidates: candidates.length, matches });
+    for (const [index, journal] of journals.entries()) {
+      updateScan({ current: journal.title });
       await wait(70);
+      signal.throwIfAborted();
+      for (const paper of byJournal.get(journal.id)) {
+        const key = paper.doi || paper.url || paper.id;
+        const score = scorePaper(paper, model);
+        if (checked.get(key)?.score) matches -= 1;
+        if (score) matches += 1;
+        checked.set(key, { paper, score });
+      }
+      updateScan({
+        progress: (index + 1) * 92 / journals.length,
+        journals: `${index + 1} / ${journals.length}`,
+        candidates: checked.size,
+        matches
+      });
     }
 
-    const unique = [...new Map(candidates.filter(paper => favoriteIds.has(paper.journal_id)).map(paper => [paper.doi || paper.url || paper.id, paper])).values()];
-    const ranked = unique.map(paper => ({ paper, score: scorePaper(paper, model) })).filter(item => item.score).sort((a, b) => (a.score.tier === "strong" ? 0 : 1) - (b.score.tier === "strong" ? 0 : 1) || b.score.value - a.score.value || String(b.paper.published).localeCompare(String(a.paper.published))).slice(0, 40);
-    updateScan({ progress: 96, current: "Ranking matches", candidates: unique.length, matches: ranked.length });
+    updateScan({ progress: 96, current: "Ranking matches" });
+    const ranked = [...checked.values()].filter(item => item.score).sort((a, b) => (a.score.tier === "strong" ? 0 : 1) - (b.score.tier === "strong" ? 0 : 1) || b.score.value - a.score.value || String(b.paper.published).localeCompare(String(a.paper.published))).slice(0, 40);
+    await minimumDisplay;
+    signal.throwIfAborted();
     renderPapers(ranked);
-    closeScan();
+    endScan("complete");
   } catch (error) {
-    $("#feed-status").textContent = "Publisher data could not be loaded. Try again shortly.";
-    $("#search-progress").classList.add("hidden");
-    console.error(error);
+    if (!signal.aborted) {
+      $("#feed-status").textContent = "Publisher data could not be loaded. Try again shortly.";
+      endScan("failed");
+      console.error(error);
+    }
   } finally {
-    searchInFlight = false;
+    activeSearch = null;
     $("#refresh-button").disabled = false;
+    if (!scanDialog.open && document.activeElement === document.body) $("#refresh-button").focus();
   }
 }
 
@@ -568,7 +615,7 @@ $("#check-journals-button").addEventListener("click", async () => {
 async function initialize() {
   populateProfile();
   try {
-    await loadPublisherData();
+    await publisherDataReady;
     renderFavorites();
     if (!$("#journals-view").classList.contains("hidden")) searchJournals();
     await syncProfileFromAccount();
@@ -584,4 +631,5 @@ window.addEventListener("paperflare:session", event => {
   else renderStarredPapers();
 });
 
+const publisherDataReady = loadPublisherData();
 initialize();

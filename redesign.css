@@ -10,10 +10,12 @@
   background: var(--cp-paper);
   color: var(--cp-ink);
   font: 15px/1.55 system-ui,sans-serif;
-  border: 1px solid var(--cp-line);
-  border-radius: 14px;
-  max-width: 1040px;
-  margin: clamp(8px,3vw,30px) auto;
+  --cp-gutter: clamp(20px, 5vw, 96px);
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   text-align: start;
 }
 .redesign * { box-sizing: border-box; }
@@ -24,7 +26,7 @@
 .redesign .cp-bar svg, .redesign .cp-process svg, .redesign .cp-tabs svg { width: 19px; height: 19px; flex: none; }
 .redesign .cp-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 12px clamp(12px,4vw,36px); border-bottom: 1px solid var(--cp-line);
+  padding: 12px var(--cp-gutter); border-bottom: 1px solid var(--cp-line);
 }
 .redesign .cp-brand { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; font-weight: 740; min-height: 44px; }
 .redesign .cp-logo { display: grid; place-items: center; background: var(--cp-button); color: white; width: 29px; height: 29px; border-radius: 8px; }
@@ -34,15 +36,27 @@
 }
 .redesign .cp-primary, .redesign .cp-page .primary, .redesign .account-dialog .primary { color: white; background: var(--cp-button); border-color: transparent; padding-inline: 23px; }
 .redesign .cp-hero {
-  padding: 45px 12px 34px; text-align: center;
-  background: radial-gradient(ellipse 75% 95% at 50% 0%, var(--cp-soft), transparent);
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+  align-items: center;
+  gap: clamp(24px, 6vw, 120px);
+  min-height: clamp(330px, 54vh, 620px);
+  padding: clamp(36px, 5.5vw, 100px) var(--cp-gutter);
+  background: radial-gradient(ellipse at 95% 10%, #eee8fc 0%, transparent 64%), var(--cp-paper);
 }
-.redesign .cp-hero h1 { font: 500 clamp(32px,6vw,62px)/1.02 Georgia,serif; letter-spacing: -.045em; color: var(--cp-ink); }
+.redesign .cp-hero h1 { font: 500 clamp(38px, 5.5vw, 106px)/1.02 Georgia, serif; letter-spacing: -.05em; color: var(--cp-ink); }
 .redesign .cp-hero em { color: var(--cp-accent); font-weight: inherit; }
-.redesign .cp-hero p { max-width: 48ch; margin: 15px auto 0; color: var(--cp-muted); }
+.redesign .cp-hero p { max-width: 45ch; margin-top: 20px; color: var(--cp-muted); font-size: clamp(15px, 1.25vw, 21px); }
+.redesign .cp-hero-workflow {
+  padding: clamp(24px, 3vw, 54px) 12px;
+  border: 1px solid var(--cp-line);
+  border-radius: 24px;
+  background: rgba(253, 252, 250, .68);
+  text-align: center;
+}
 .redesign .cp-process {
   display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); position: relative; list-style: none;
-  padding: 0; margin: 26px auto 21px; max-width: 460px;
+  padding: 0; margin: 0 auto 24px; max-width: 560px;
 }
 .redesign .cp-process::before { content: ""; position: absolute; inset: 21px 16.66% auto; border-top: 1px solid var(--cp-line); }
 .redesign .cp-process li { z-index: 0; display: grid; justify-items: center; align-content: start; gap: 7px; padding: 0 3px; font-size: 13px; font-weight: 650; }
@@ -59,31 +73,39 @@
 .redesign .cp-tabs button { display: inline-flex; align-items: center; gap: 6px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--cp-muted); padding: 9px 1px; min-height: 44px; font-weight: 620; }
 .redesign .cp-tabs button[aria-selected="true"] { color: var(--cp-accent); border-bottom-color: currentColor; }
 
-html:has(.redesign) { background: #f4f2f8; }
-.redesign main { max-width: none; padding: 0 0 28px; }
+.redesign main { flex: 1; width: 100%; max-width: none; margin: 0; padding: 0 0 28px; }
 .redesign #feed-view > .paper-tabs, .redesign .paper-tab-panel, .redesign #feed-view > .notice {
-  margin-inline: clamp(12px,4vw,36px);
+  margin-inline: var(--cp-gutter);
 }
 .redesign .paper-tabs { border-top: 1px solid var(--cp-line); padding-top: 4px; }
 .redesign .paper-tab-panel { padding-top: 16px; }
 .redesign .cp-link { background: none; border: 0; color: var(--cp-accent); text-decoration: underline; min-height: 44px; padding: 6px; }
 .redesign #edit-setup { display: block; margin: 4px auto 0; }
-.redesign .cp-page { max-width: 690px; padding: 24px clamp(14px,5vw,44px); margin: auto; }
+.redesign .cp-page { padding: clamp(24px, 4vw, 64px) var(--cp-gutter); }
 .redesign .cp-page h1 { font: 500 clamp(32px,5vw,48px)/1.08 Georgia,serif; color: var(--cp-ink); }
 .redesign .cp-page .section-heading { margin: 14px 0 20px; }
 .redesign .cp-page .eyebrow, .redesign .cp-page .catalog-meta #last-checked { display: none; }
-.redesign .cp-page .profile-grid { display: grid; grid-template-columns: 1fr; }
+.redesign .cp-page .profile-grid, .redesign .cp-journal-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 36px);
+  align-items: start;
+}
+.redesign .cp-journal-selection .favorites-heading { margin-top: 0; }
+.redesign .cp-page .profile-grid .form-actions { grid-column: 1 / -1; }
 .redesign .cp-page .panel { border-color: var(--cp-line); }
 .redesign .cp-page .step > span { display: none; }
 .redesign .cp-progress { display: flex; gap: 10px; color: var(--cp-muted); font-size: 13px; }
 .redesign .cp-progress strong { color: var(--cp-accent); }
 .redesign .cp-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
 .redesign #save-status { flex-basis: 100%; }
-.redesign #journal-results { max-height: 300px; overflow-y: auto; }
+.redesign #journal-results, .redesign #favorite-journals { max-height: clamp(300px, 48vh, 630px); overflow-y: auto; }
 .redesign #recovery-form { display: grid; gap: 12px; }
 .redesign .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 1056px) {
-  .redesign { margin-inline: clamp(8px,2vw,24px); }
+@media (max-width: 760px) {
+  .redesign .cp-hero { grid-template-columns: minmax(0, 1fr); min-height: auto; text-align: center; }
+  .redesign .cp-hero p { margin-inline: auto; }
+  .redesign .cp-page .profile-grid, .redesign .cp-journal-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 390px) {
   .redesign .cp-bar .cp-quiet { padding-inline: 7px; font-size: 13px; }

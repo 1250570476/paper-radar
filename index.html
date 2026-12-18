@@ -22,10 +22,10 @@
       allow_ad_personalization_signals: false
     });
   </script>
-  <link rel="stylesheet" href="styles.css?v=favorite-tabs-1" />
-  <link rel="stylesheet" href="progress.css?v=1" />
+  <link rel="stylesheet" href="styles.css?v=landscape-1" />
+  <link rel="stylesheet" href="progress.css?v=radar-1" />
   <link rel="stylesheet" href="paperflare.css?v=3" />
-  <link rel="stylesheet" href="redesign.css?v=1" />
+  <link rel="stylesheet" href="redesign.css?v=landscape-1" />
 </head>
 <body class="redesign">
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -37,16 +37,20 @@
   <main id="main-content" tabindex="-1">
     <section id="feed-view" class="view">
       <div class="cp-hero">
-        <h1>Find the papers<br>that <em>matter to you.</em></h1>
-        <p>Our mission is to make it easier for researchers to stay up to date with work that matters to their research.</p>
-        <ol class="cp-process cp-play" aria-label="How CatchPapers works">
-          <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M16 22a4 4 0 0 0-8 0"/><circle cx="12" cy="15" r="3"/></svg></span><span>Set up your research</span></li>
-          <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="18" x="3" y="3" rx="1"/><path d="M7 3v18"/><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"/></svg></span><span>Journals</span></li>
-          <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><span>Catch Papers</span></li>
-        </ol>
-        <button class="cp-primary" type="button" id="catch-button" data-go-profile>Catch <span aria-hidden="true">→</span></button>
-        <button class="cp-primary hidden" type="button" id="refresh-button">Search New Papers</button>
-        <button class="cp-link hidden" type="button" id="edit-setup" data-go-profile>Edit research setup</button>
+        <div class="cp-hero-copy">
+          <h1>Find the papers<br>that <em>matter to you.</em></h1>
+          <p>Our mission is to make it easier for researchers to stay up to date with work that matters to their research.</p>
+        </div>
+        <div class="cp-hero-workflow">
+          <ol class="cp-process cp-play" aria-label="How CatchPapers works">
+            <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M16 22a4 4 0 0 0-8 0"/><circle cx="12" cy="15" r="3"/></svg></span><span>Set up your research</span></li>
+            <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="18" x="3" y="3" rx="1"/><path d="M7 3v18"/><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"/></svg></span><span>Journals</span></li>
+            <li><span class="cp-step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></span><span>Catch Papers</span></li>
+          </ol>
+          <button class="cp-primary" type="button" id="catch-button" data-go-profile>Catch <span aria-hidden="true">→</span></button>
+          <button class="cp-primary hidden" type="button" id="refresh-button">Search New Papers</button>
+          <button class="cp-link hidden" type="button" id="edit-setup" data-go-profile>Edit research setup</button>
+        </div>
       </div>
       <div id="profile-warning" class="notice hidden">Add your research interests to generate a personalized feed. <button data-go-profile>Set up profile</button></div>
       <div id="journal-warning" class="notice hidden">Choose favorite journals to restrict your feed. <button data-go-journals>Browse journals</button></div>
@@ -55,7 +59,7 @@
         <button id="relevant-papers-tab" class="paper-tab" type="button" role="tab" aria-selected="false" aria-controls="relevant-papers-panel" data-paper-tab="relevant"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z"/><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1"/></svg>Caught Papers</button>
       </div>
       <section id="relevant-papers-panel" class="paper-tab-panel hidden" role="tabpanel" aria-labelledby="relevant-papers-tab">
-        <div class="feed-toolbar"><div><h2>New &amp; relevant to you</h2><p id="feed-status">Ready to check the latest publisher updates.</p></div>
+        <div class="feed-toolbar"><div><h2 id="search-results-title" tabindex="-1">New &amp; relevant to you</h2><p id="feed-status">Ready to check the latest publisher updates.</p></div>
           <label>Time window<select id="days-select"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select></label>
         </div>
         <div id="paper-list" class="paper-list"></div>
@@ -70,18 +74,22 @@
     <section id="journals-view" class="view cp-page hidden">
       <p class="cp-progress">1. Research profile <span aria-hidden="true">→</span> <strong>2. Journals</strong></p>
       <div class="section-heading"><p class="eyebrow">YOUR TRUSTED SOURCES</p><h1>Choose your journals</h1><p>Choose the journals CatchPapers should watch. New articles are collected from official publisher pages and checked against your research profile.</p></div>
-      <article class="panel journal-browser">
-        <div class="journal-search-row">
-          <label class="field">Search journals by title, publisher, or ISSN
-            <input id="journal-search" type="search" placeholder="e.g., Science Robotics, Elsevier, 1945-0877" />
-          </label>
-          <button id="journal-search-button" class="primary" type="button">Search</button>
-        </div>
-        <div class="catalog-meta"><span id="journal-search-status">Search journals checked directly on their publisher websites.</span><span id="last-checked"></span></div>
-        <div id="journal-results" class="journal-results"></div>
-      </article>
-      <div class="favorites-heading"><div><h2>Favorite journals</h2><p id="favorites-count">0 journals selected</p></div><button id="check-journals-button" class="secondary">Reload publisher data</button></div>
-      <div id="favorite-journals" class="favorite-journals"></div>
+      <div class="cp-journal-layout">
+        <article class="panel journal-browser">
+          <div class="journal-search-row">
+            <label class="field">Search journals by title, publisher, or ISSN
+              <input id="journal-search" type="search" placeholder="e.g., Science Robotics, Elsevier, 1945-0877" />
+            </label>
+            <button id="journal-search-button" class="primary" type="button">Search</button>
+          </div>
+          <div class="catalog-meta"><span id="journal-search-status">Search journals checked directly on their publisher websites.</span><span id="last-checked"></span></div>
+          <div id="journal-results" class="journal-results"></div>
+        </article>
+        <section class="panel cp-journal-selection" aria-labelledby="favorite-journals-title">
+          <div class="favorites-heading"><div><h2 id="favorite-journals-title">Favorite journals</h2><p id="favorites-count">0 journals selected</p></div><button id="check-journals-button" class="secondary">Reload publisher data</button></div>
+          <div id="favorite-journals" class="favorite-journals"></div>
+        </section>
+      </div>
       <div class="cp-actions"><button class="secondary" type="button" data-go-profile>Back</button><button class="primary" id="finish-setup" type="button">Finish</button></div>
     </section>
 
@@ -103,14 +111,35 @@
       </form>
     </section>
   </main>
-  <aside id="search-progress" class="search-progress hidden" aria-live="polite" aria-label="Paper search progress">
-    <div class="scan-head"><div class="scan-orbit" aria-hidden="true"><span></span></div><div><p class="scan-kicker">SEARCHING SELECTED JOURNALS</p><h2>Paper search</h2></div><button id="minimize-scan" class="scan-minimize" type="button" aria-label="Minimize search progress">−</button></div>
-    <div class="scan-body"><div class="scan-progress-track"><span id="scan-progress-bar"></span></div><div class="scan-progress-meta"><strong id="scan-percent">0%</strong></div>
-      <div class="scan-current"><span class="scan-pulse"></span><div><small id="scan-current-label">JOURNAL BEING CHECKED</small><strong id="scan-current-value">Preparing selected journals</strong></div></div>
-      <div class="scan-stats"><div><strong id="scan-candidates">0</strong><span>papers checked</span></div><div><strong id="scan-matches">0</strong><span>matches found</span></div></div>
+  <dialog id="search-progress" class="scan-dialog" aria-labelledby="scan-title">
+    <div class="scan-layout">
+      <div class="scan-display" aria-hidden="true">
+        <div class="scan-radar">
+          <div class="scan-sweep"></div>
+          <span class="scan-signal signal-one"></span>
+          <span class="scan-signal signal-two"></span>
+          <span class="scan-signal signal-three"></span>
+        </div>
+      </div>
+      <div class="scan-details">
+        <h2 id="scan-title" aria-live="polite">Searching for papers</h2>
+        <div class="scan-status">
+          <p id="scan-current-value">Preparing journal index</p>
+          <strong id="scan-percent" aria-hidden="true">0%</strong>
+        </div>
+        <progress id="scan-progress-bar" aria-label="Paper search progress" max="100" value="0"></progress>
+        <dl class="scan-stats">
+          <div><dt>Journals checked</dt><dd id="scan-journals">0 / 0</dd></div>
+          <div><dt>Papers checked</dt><dd id="scan-candidates">0</dd></div>
+          <div><dt>Matches found</dt><dd id="scan-matches">0</dd></div>
+        </dl>
+        <div class="scan-actions">
+          <button id="scan-cancel" class="secondary" type="button">Cancel search</button>
+          <button id="scan-results" class="cp-primary hidden" type="button">View results</button>
+        </div>
+      </div>
     </div>
-    <button id="expand-scan" class="scan-expand hidden" type="button"><span class="scan-pulse"></span><span id="scan-mini-text">Scanning papers…</span><strong id="scan-mini-percent">0%</strong></button>
-  </aside>
+  </dialog>
   <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-title">
     <button id="close-account" class="dialog-close" type="button" aria-label="Close account dialog">×</button>
     <div id="auth-forms">
@@ -156,6 +185,6 @@
   <script src="analytics.js?v=1"></script>
   <script src="supabase-config.js"></script>
   <script type="module" src="auth.js?v=4"></script>
-  <script type="module" src="app.js?v=redesign-1"></script>
+  <script type="module" src="app.js?v=landscape-1"></script>
 </body>
 </html>
