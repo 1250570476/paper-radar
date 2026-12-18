@@ -207,6 +207,7 @@ async function syncProfileFromAccount() {
     localStorage.setItem("paper-radar-saved", JSON.stringify([...state.saved]));
     populateProfile();
     renderFavorites();
+    if (!$("#journals-view").classList.contains("hidden")) searchJournals();
     renderStarredPapers();
     $("#feed-status").textContent = "Your CatchPapers profile is synced.";
   } catch (error) {
@@ -281,6 +282,11 @@ function populateProfile() {
 function updateFavoriteSummaries() {
   const count = state.profile.favoriteJournals.length;
   $("#favorites-count").textContent = `${count} journal${count === 1 ? "" : "s"} selected`;
+  const addAllButton = $("#add-all-journals");
+  if (addAllButton) {
+    const selectedIds = new Set(state.profile.favoriteJournals.map(journal => journal.id));
+    addAllButton.disabled = state.journals.every(journal => selectedIds.has(journal.id));
+  }
   $("#journal-warning").classList.toggle("hidden", !state.profile.setupComplete || count > 0);
 }
 
@@ -289,23 +295,24 @@ function journalCard(journal, { favorite = false } = {}) {
   return `<article class="journal-card"><div><div class="journal-type">${escapeHtml(journal.publisher || "Publisher website")}</div><h3>${escapeHtml(journal.title)}</h3><p>${escapeHtml(journal.frequency || "Checked daily")} · Direct publisher source</p><small>${latest ? `Latest publisher item: ${escapeHtml(formatDate(latest))}` : "Awaiting first publisher-page update"}</small></div><button class="${favorite ? "remove-journal secondary" : "add-favorite primary"}" data-id="${escapeHtml(journal.id)}">${favorite ? "Remove" : "Add to favorites"}</button></article>`;
 }
 
+function saveJournalSelection() {
+  saveProfile();
+  syncProfileToAccount();
+  renderFavorites();
+  searchJournals();
+}
+
 function bindJournalButtons(container, journals) {
   container.querySelectorAll(".add-favorite").forEach(button => button.addEventListener("click", () => {
     const journal = journals.find(item => item.id === button.dataset.id);
     if (journal && !state.profile.favoriteJournals.some(item => item.id === journal.id)) {
       state.profile.favoriteJournals.push(journal);
-      saveProfile();
-      syncProfileToAccount();
-      renderFavorites();
-      searchJournals();
+      saveJournalSelection();
     }
   }));
   container.querySelectorAll(".remove-journal").forEach(button => button.addEventListener("click", () => {
     state.profile.favoriteJournals = state.profile.favoriteJournals.filter(item => item.id !== button.dataset.id);
-    saveProfile();
-    syncProfileToAccount();
-    renderFavorites();
-    searchJournals();
+    saveJournalSelection();
   }));
 }
 
@@ -325,11 +332,16 @@ function searchJournals() {
     const searchable = clean(`${journal.title} ${journal.publisher} ${issn} ${issn.replaceAll("-", "")}`);
     return terms.every(term => searchable.includes(term));
   });
-  $("#journal-results").innerHTML = results.length ? results.map(journal => journalCard(journal, { favorite: state.profile.favoriteJournals.some(item => item.id === journal.id) })).join("") : `<div class="empty compact"><h3>No supported journal found</h3><p>Try a shorter journal title.</p></div>`;
+  const selectedIds = new Set(state.profile.favoriteJournals.map(journal => journal.id));
+  $("#journal-results").innerHTML = results.length ? results.map(journal => journalCard(journal, { favorite: selectedIds.has(journal.id) })).join("") : `<div class="empty compact"><h3>No supported journal found</h3><p>Try a shorter journal title.</p></div>`;
   bindJournalButtons($("#journal-results"), results);
   $("#journal-search-status").textContent = `${results.length} direct publisher source${results.length === 1 ? "" : "s"}`;
 }
 
+$("#add-all-journals")?.addEventListener("click", () => {
+  state.profile.favoriteJournals = [...state.journals];
+  saveJournalSelection();
+});
 $("#journal-search-button").addEventListener("click", searchJournals);
 $("#journal-search").addEventListener("input", searchJournals);
 $("#journal-search").addEventListener("keydown", event => {
@@ -604,6 +616,7 @@ $("#check-journals-button").addEventListener("click", async () => {
   try {
     await loadPublisherData(true);
     renderFavorites();
+    searchJournals();
     $("#feed-status").textContent = "Publisher data reloaded. Check new papers to update the feed.";
   } catch (error) {
     $("#last-checked").textContent = "Could not reload publisher data.";
