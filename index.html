@@ -165,10 +165,12 @@
       <h2 id="recovery-title">Forgot password?</h2>
       <form id="recovery-form">
         <label id="recovery-email-field" class="field">Email address<input id="recovery-email" type="email" autocomplete="email" /></label>
+        <label id="recovery-code-field" class="field hidden">Reset code<input id="recovery-code" type="text" inputmode="numeric" autocomplete="one-time-code" /></label>
         <label id="recovery-password-field" class="field hidden">New password<input id="recovery-password" type="password" autocomplete="new-password" minlength="8" /></label>
-        <button id="recovery-submit" class="primary" type="submit">Send reset link</button>
+        <button id="recovery-submit" class="primary" type="submit">Send reset code</button>
         <p id="recovery-status" class="auth-status" role="status"></p>
       </form>
+      <button id="recovery-request-new" class="cp-link hidden" type="button">Request a new code</button>
       <button id="back-to-signin" class="cp-link" type="button">Back to Sign In</button>
     </div>
     <div id="account-panel" class="hidden">
@@ -188,7 +190,7 @@
   <footer><strong>CatchPapers</strong><span>Catch every paper that matters.</span><a href="privacy.html">Privacy</a><small>Research metadata is collected from official journal publisher sources. CV processing stays on your device.</small></footer>
   <script src="analytics.js?v=1"></script>
   <script src="supabase-config.js"></script>
-  <script type="module" src="auth.js?v=email-feedback-1"></script>
+  <script type="module" src="auth.js?v=reset-code-1"></script>
   <script type="module" src="app.js?v=all-journals-1"></script>
 </body>
 </html>
