@@ -13,12 +13,13 @@ let mode = "signup";
 let session = readSession();
 let profileExists = null;
 let recoveryToken = "";
-let recoveryOpen = false;
+let recoveryStep = null;
 const recoveryPanel = document.querySelector("#recovery-panel");
 const recoveryForm = document.querySelector("#recovery-form");
 const recoveryStatus = document.querySelector("#recovery-status");
 const recoveryEmail = document.querySelector("#recovery-email");
 const recoveryPassword = document.querySelector("#recovery-password");
+const recoveryCode = document.querySelector("#recovery-code");
 const normalizeFrequency = value => value === "weekly" ? "weekly" : "daily";
 
 function readSession() {
@@ -170,6 +171,7 @@ function updateFrequencyLabel(frequency, enabled = true) {
 
 function updateAccountView() {
   const user = session?.user;
+  const recoveryOpen = Boolean(recoveryStep);
   authForms.classList.toggle("hidden", recoveryOpen || Boolean(user));
   accountPanel.classList.toggle("hidden", recoveryOpen || !user);
   recoveryPanel.classList.toggle("hidden", !recoveryOpen);
@@ -235,28 +237,34 @@ async function submitAuth(event) {
   }
 }
 
-function showRecovery(token = "") {
-  recoveryOpen = true;
+function showRecovery(step = "request", token = "") {
+  recoveryStep = step;
   recoveryToken = token;
-  const resetting = Boolean(token);
-  document.querySelector("#recovery-title").textContent = resetting ? "Reset your password" : "Forgot password?";
-  document.querySelector("#recovery-email-field").classList.toggle("hidden", resetting);
-  document.querySelector("#recovery-password-field").classList.toggle("hidden", !resetting);
-  document.querySelector("#recovery-submit").textContent = resetting ? "Update password" : "Send reset link";
+  const enteringCode = step === "code";
+  const settingPassword = step === "password";
+  const title = settingPassword ? "Reset your password" : enteringCode ? "Enter your reset code" : "Forgot password?";
+  document.querySelector("#recovery-title").textContent = title;
+  document.querySelector("#recovery-email-field").classList.toggle("hidden", settingPassword);
+  document.querySelector("#recovery-code-field").classList.toggle("hidden", !enteringCode);
+  document.querySelector("#recovery-password-field").classList.toggle("hidden", !settingPassword);
+  document.querySelector("#recovery-request-new").classList.toggle("hidden", !enteringCode);
+  document.querySelector("#recovery-submit").textContent = settingPassword ? "Update password" : enteringCode ? "Verify code" : "Send reset code";
   recoveryPassword.value = "";
-  recoveryPassword.required = resetting;
-  recoveryEmail.value = document.querySelector("#auth-email").value.trim();
-  recoveryEmail.required = !resetting;
+  recoveryPassword.required = settingPassword;
+  recoveryCode.value = "";
+  recoveryCode.required = enteringCode;
+  recoveryEmail.required = !settingPassword;
   recoveryStatus.textContent = "";
   updateAccountView();
   openAccount();
-  (resetting ? recoveryPassword : recoveryEmail).focus();
+  (settingPassword ? recoveryPassword : enteringCode && recoveryEmail.value ? recoveryCode : recoveryEmail).focus();
 }
 
 function leaveRecovery() {
   recoveryToken = "";
-  recoveryOpen = false;
+  recoveryStep = null;
   recoveryPassword.value = "";
+  recoveryCode.value = "";
   setMode("signin");
   updateAccountView();
 }
@@ -268,41 +276,64 @@ async function submitRecovery(event) {
     return;
   }
   const button = document.querySelector("#recovery-submit");
+  const step = recoveryStep;
+  if (!step || button.disabled) return;
   const token = recoveryToken;
+  const email = recoveryEmail.value.trim();
   button.disabled = true;
-  recoveryStatus.textContent = token ? "Updating password…" : "Sending reset link…";
+  recoveryStatus.textContent = {
+    request: "Sending reset code…",
+    code: "Verifying your code…",
+    password: "Updating password…"
+  }[step];
   try {
-    if (token) {
+    if (step === "password") {
       await authRequest("/user", { password: recoveryPassword.value }, token, "PUT");
-      if (recoveryToken !== token) return;
+      if (recoveryStep !== step || recoveryToken !== token) return;
       saveSession(null);
       leaveRecovery();
       setStatus("Password updated. Sign in with your new password.", "success");
+    } else if (step === "code") {
+      const session = await authRequest("/verify", { email, token: recoveryCode.value.trim(), type: "recovery" });
+      if (!session.access_token) throw new Error("The reset code could not be verified. Request a new code.");
+      if (recoveryStep === step) showRecovery("password", session.access_token);
     } else {
-      await authRequest(`/recover?redirect_to=${encodeURIComponent(authRedirectUrl)}`, { email: recoveryEmail.value.trim() });
-      recoveryStatus.textContent = "If an account exists for this email, you will receive a password reset link.";
+      await authRequest(`/recover?redirect_to=${encodeURIComponent(authRedirectUrl)}`, { email });
+      if (recoveryStep !== step) return;
+      showRecovery("code");
+      recoveryStatus.textContent = "If an account exists, check your inbox for password reset instructions.";
     }
   } catch (error) {
-    recoveryStatus.textContent = authEmailError(error);
+    if (recoveryStep !== step) return;
+    recoveryStatus.textContent = step === "code" && error.code === "otp_expired"
+      ? "That code is invalid or expired. Use the latest email or request a new code."
+      : authEmailError(error);
   } finally {
     button.disabled = false;
   }
 }
 
 async function restoreConfirmationSession() {
+  if (window.location.hash === "#reset-password") {
+    window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+    showRecovery("code");
+    return true;
+  }
   const callback = new URLSearchParams(window.location.hash.slice(1));
   const accessToken = callback.get("access_token");
   if (callback.has("error_description")) {
     window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
     setMode("signin");
-    setStatus(callback.get("error_description"), "warning");
+    setStatus(callback.get("error_code") === "otp_expired"
+      ? "This email link is invalid or expired. Use Forgot password to request a new reset code."
+      : callback.get("error_description"), "warning");
     openAccount();
     return false;
   }
   if (!accessToken || !isConfigured()) return false;
   if (callback.get("type") === "recovery") {
     window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
-    showRecovery(accessToken);
+    showRecovery("password", accessToken);
     return true;
   }
   try {
@@ -386,7 +417,7 @@ async function deleteAccount() {
 
 function openAccount() {
   updateAccountView();
-  if (session?.user && !recoveryOpen) loadAccountSettings();
+  if (session?.user && !recoveryStep) loadAccountSettings();
   if (!dialog.open) dialog.showModal();
 }
 
@@ -418,7 +449,11 @@ dialog.addEventListener("click", event => { if (event.target === dialog) dialog.
 signupTab.addEventListener("click", () => setMode("signup"));
 signinTab.addEventListener("click", () => setMode("signin"));
 form.addEventListener("submit", submitAuth);
-document.querySelector("#forgot-password").addEventListener("click", () => showRecovery());
+document.querySelector("#forgot-password").addEventListener("click", () => {
+  recoveryEmail.value = document.querySelector("#auth-email").value.trim();
+  showRecovery();
+});
+document.querySelector("#recovery-request-new").addEventListener("click", () => showRecovery());
 document.querySelector("#back-to-signin").addEventListener("click", leaveRecovery);
 recoveryForm.addEventListener("submit", submitRecovery);
 document.querySelector("#account-settings-form").addEventListener("submit", saveSettings);
