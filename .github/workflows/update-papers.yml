@@ -27,19 +27,41 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install beautifulsoup4==4.13.4
-      - name: Read publisher pages
-        run: python scripts/scrape_publishers.py
-      - name: Commit updated paper index
+      - name: Refresh and publish paper index
         run: |
-          if git diff --quiet -- data/papers.json; then
-            echo "No publisher changes"
-            exit 0
-          fi
           git config user.name "paper-radar-bot"
           git config user.email "paper-radar-bot@users.noreply.github.com"
-          git add data/papers.json
-          git commit -m "Update direct publisher paper index"
-          git push
+
+          git fetch --no-tags origin "$GITHUB_REF"
+          git reset --hard FETCH_HEAD
+
+          for attempt in 1 2 3; do
+            base=$(git rev-parse HEAD)
+            python scripts/scrape_publishers.py
+            git add -- data/papers.json
+            if git diff --cached --quiet -- data/papers.json; then
+              echo "No publisher changes"
+              exit 0
+            fi
+            git commit -m "Update direct publisher paper index"
+            if git push origin "HEAD:$GITHUB_REF"; then
+              exit 0
+            fi
+
+            git fetch --no-tags origin "$GITHUB_REF"
+            if [ "$(git rev-parse FETCH_HEAD)" = "$base" ]; then
+              echo "::error::Could not push the paper index while the remote branch was unchanged."
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              # Rebuild from the updated catalog and index instead of replaying stale data.
+              echo "The remote branch changed during the scrape. Retrying from the latest commit."
+              git reset --hard FETCH_HEAD
+            fi
+          done
+
+          echo "::error::The remote branch changed during all three paper index attempts."
+          exit 1
       - name: Send due CatchPapers alerts
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
