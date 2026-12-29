@@ -19,7 +19,9 @@ const state = {
   journals: [],
   papers: [],
   generatedAt: null,
-  latestByJournal: {}
+  latestByJournal: {},
+  journalStatus: {},
+  journalErrors: {}
 };
 
 const $ = selector => document.querySelector(selector);
@@ -227,6 +229,8 @@ async function loadPublisherData(force = false) {
   state.papers = snapshot.papers || [];
   state.generatedAt = snapshot.generated_at || null;
   state.latestByJournal = snapshot.latest_by_journal || {};
+  state.journalStatus = snapshot.journal_status || {};
+  state.journalErrors = snapshot.errors || {};
   migrateFavorites();
   renderStarredPapers();
 }
@@ -478,20 +482,31 @@ scanResults.addEventListener("click", () => {
   $("#search-results-title").focus();
 });
 
-function renderPapers(ranked) {
+function incompleteCoverage(journals) {
+  const affected = journals.filter(journal => {
+    const status = state.journalStatus[journal.id];
+    return status ? status.status !== "ok" : Boolean(state.journalErrors[journal.id]);
+  });
+  if (!affected.length) return "";
+  return ` Coverage incomplete for ${affected.length} of ${journals.length} selected journals; some results may be missing.`;
+}
+
+function renderPapers(ranked, coverageWarning = "") {
   $("#paper-list").innerHTML = ranked.map(({ paper, score }) => {
     const summary = paper.abstract || paper.summary || "Open the publisher page to read the abstract.";
     const id = paperKey(paper);
-    return `<article class="paper-card">${paperPreview(paper)}<div class="score" style="--score:${score.value}"><strong>${score.value}</strong><small>RELEVANCE</small></div><div class="paper-content"><div class="paper-meta">${escapeHtml(paper.journal)} · ${escapeHtml(paper.published || "New")}</div><h3>${escapeHtml(paper.title)}</h3><p>${escapeHtml(summary.slice(0, 520))}</p><div class="why"><strong>Why it matches:</strong> ${escapeHtml(score.explanation)} · ${score.hits.map(escapeHtml).join(", ")}</div></div><div class="paper-actions"><button class="icon-button save-paper" data-id="${escapeHtml(id)}" title="${state.saved.has(id) ? "Remove from starred papers" : "Star paper"}" aria-label="${state.saved.has(id) ? "Remove from starred papers" : "Star paper"}">${state.saved.has(id) ? "★" : "☆"}</button><a class="icon-button" href="${escapeHtml(safeUrl(paper.url))}" target="_blank" rel="noopener noreferrer" title="Open publisher page" aria-label="Open publisher page">↗</a></div></article>`;
+    return `<article class="paper-card">${paperPreview(paper)}<div class="score" style="--score:${score.value}"><strong>${score.value}</strong><small>RELEVANCE</small></div><div class="paper-content"><div class="paper-meta">${escapeHtml(paper.journal)} · ${escapeHtml(paper.published || "New")}${paper.stale ? " · Cached" : ""}</div><h3>${escapeHtml(paper.title)}</h3><p>${escapeHtml(summary.slice(0, 520))}</p><div class="why"><strong>Why it matches:</strong> ${escapeHtml(score.explanation)} · ${score.hits.map(escapeHtml).join(", ")}</div></div><div class="paper-actions"><button class="icon-button save-paper" data-id="${escapeHtml(id)}" title="${state.saved.has(id) ? "Remove from starred papers" : "Star paper"}" aria-label="${state.saved.has(id) ? "Remove from starred papers" : "Star paper"}">${state.saved.has(id) ? "★" : "☆"}</button><a class="icon-button" href="${escapeHtml(safeUrl(paper.url))}" target="_blank" rel="noopener noreferrer" title="Open publisher page" aria-label="Open publisher page">↗</a></div></article>`;
   }).join("");
   bindPreviewFallbacks($("#paper-list"));
 
   $("#empty-state").classList.toggle("hidden", ranked.length > 0);
   $("#empty-state h3").textContent = "No relevant papers found";
-  $("#empty-state p").textContent = "Try a longer time window, more journals, or broader research interests.";
+  $("#empty-state p").textContent = coverageWarning
+    ? coverageWarning.trim() + " Try again after the affected journals refresh."
+    : "Try a longer time window, more journals, or broader research interests.";
   $("#empty-state button").textContent = "Adjust my profile";
   const strongCount = ranked.filter(item => item.score.tier === "strong").length;
-  $("#feed-status").textContent = ranked.length ? `${ranked.length} relevant match${ranked.length === 1 ? "" : "es"} found (${strongCount} strong) from direct publisher data.` : "No papers passed the relevance threshold.";
+  $("#feed-status").textContent = (ranked.length ? `${ranked.length} relevant match${ranked.length === 1 ? "" : "es"} found (${strongCount} strong) from direct publisher data.` : "No papers passed the relevance threshold.") + coverageWarning;
   $$(".save-paper").forEach(button => button.addEventListener("click", () => {
     state.saved.has(button.dataset.id) ? state.saved.delete(button.dataset.id) : state.saved.add(button.dataset.id);
     localStorage.setItem("paper-radar-saved", JSON.stringify([...state.saved]));
@@ -521,7 +536,7 @@ function renderStarredPapers() {
   box.innerHTML = papers.length ? papers.map(paper => {
     const id = paperKey(paper);
     const summary = paper.abstract || paper.summary || "Open the publisher page to read the abstract.";
-    return `<article class="paper-card favorite-paper-card">${paperPreview(paper)}<div class="paper-content"><div class="paper-meta">${escapeHtml(paper.journal)} · ${escapeHtml(paper.published || "New")}</div><h3>${escapeHtml(paper.title)}</h3><p>${escapeHtml(summary.slice(0, 520))}</p></div><div class="paper-actions"><button class="icon-button unstar-paper" type="button" data-id="${escapeHtml(id)}" title="Remove from favorite papers" aria-label="Remove ${escapeHtml(paper.title)} from favorite papers">★</button><a class="icon-button" href="${escapeHtml(safeUrl(paper.url))}" target="_blank" rel="noopener noreferrer" title="Open publisher page" aria-label="Open publisher page">↗</a></div></article>`;
+    return `<article class="paper-card favorite-paper-card">${paperPreview(paper)}<div class="paper-content"><div class="paper-meta">${escapeHtml(paper.journal)} · ${escapeHtml(paper.published || "New")}${paper.stale ? " · Cached" : ""}</div><h3>${escapeHtml(paper.title)}</h3><p>${escapeHtml(summary.slice(0, 520))}</p></div><div class="paper-actions"><button class="icon-button unstar-paper" type="button" data-id="${escapeHtml(id)}" title="Remove from favorite papers" aria-label="Remove ${escapeHtml(paper.title)} from favorite papers">★</button><a class="icon-button" href="${escapeHtml(safeUrl(paper.url))}" target="_blank" rel="noopener noreferrer" title="Open publisher page" aria-label="Open publisher page">↗</a></div></article>`;
   }).join("") : `<div class="empty favorite-empty"><h3>Favorite papers are syncing</h3><p>Your saved-paper IDs are available, but their publisher metadata is not in the current 90-day index.</p></div>`;
   bindPreviewFallbacks(box);
   box.querySelectorAll(".unstar-paper").forEach(button => button.addEventListener("click", () => {
@@ -591,7 +606,7 @@ async function searchPapers() {
     const ranked = [...checked.values()].filter(item => item.score).sort((a, b) => (a.score.tier === "strong" ? 0 : 1) - (b.score.tier === "strong" ? 0 : 1) || b.score.value - a.score.value || String(b.paper.published).localeCompare(String(a.paper.published))).slice(0, 40);
     await minimumDisplay;
     signal.throwIfAborted();
-    renderPapers(ranked);
+    renderPapers(ranked, incompleteCoverage(journals));
     endScan("complete");
   } catch (error) {
     if (!signal.aborted) {

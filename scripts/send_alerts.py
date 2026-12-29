@@ -186,6 +186,8 @@ def main() -> int:
         delivered = {row["paper_key"] for row in delivered_rows}
         matches = []
         for paper in papers:
+            if paper.get("stale"):
+                continue
             key = paper_key(paper)
             if key in delivered or (journal_ids and paper.get("journal_id") not in journal_ids):
                 continue

@@ -9,6 +9,7 @@ import re
 import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -122,7 +123,7 @@ def enrich_recent_images(papers: list[dict], existing_images: dict[str, str]) ->
         key = paper.get("doi") or paper.get("url") or paper.get("id")
         paper["image_url"] = paper.get("image_url") or existing_images.get(key, "")
         published = parse_date(paper.get("published"))
-        if not paper["image_url"] and published and published >= IMAGE_CUTOFF and paper.get("url"):
+        if not paper.get("stale") and not paper["image_url"] and published and published >= IMAGE_CUTOFF and paper.get("url"):
             pending.append(paper)
 
     if not pending:
@@ -161,12 +162,18 @@ def scrape_feed(journal: dict) -> list[dict]:
     feed_url = journal.get("feed_url")
     if not feed_url:
         feed_url = journal["listing_url"].rsplit("/", 1)[0] + ".rss"
-    try:
-        root = ET.fromstring(fetch(feed_url))
-    except Exception:
-        return []
+    # A failed fetch or invalid XML must not look like a healthy empty feed.
+    root = ET.fromstring(fetch(feed_url))
+    root_tag = root.tag.split("}")[-1].lower()
+    if root_tag not in {"rss", "rdf", "feed"}:
+        raise ValueError("Unexpected RSS/Atom document root")
+    if root_tag in {"rss", "rdf"} and not any(
+        child.tag.split("}")[-1] == "channel" for child in root
+    ):
+        raise ValueError("RSS document has no channel")
     papers: list[dict] = []
     items = [node for node in root.iter() if node.tag.split("}")[-1] in {"item", "entry"}]
+    valid_items = 0
     for item in items:
         def field(name: str) -> str:
             node = next((child for child in item.iter() if child.tag.split("}")[-1] == name), None)
@@ -183,7 +190,10 @@ def scrape_feed(journal: dict) -> list[dict]:
         url = (link_node.get("href", "") if link_node is not None else "") or field("link")
         url = url or next((value for key, value in item.attrib.items() if key.split("}")[-1] == "about"), "")
         published = parse_date(field("date") or field("pubDate") or field("published") or field("updated"))
-        if not title or not url or (published and published < CUTOFF):
+        if not title or not url:
+            continue
+        valid_items += 1
+        if published and published < CUTOFF:
             continue
         url = urljoin(feed_url, url)
         summary_html = field("description") or field("summary") or field("content")
@@ -216,16 +226,13 @@ def scrape_feed(journal: dict) -> list[dict]:
             "source": feed_url,
             "image_url": image_url,
         })
+    if items and not valid_items:
+        raise ValueError("RSS/Atom entries have no usable titles and URLs")
     return papers
 
 
-def scrape_journal(journal: dict) -> list[dict]:
-    # Publishers that expose an official RSS/Atom feed do not need a
-    # site-specific HTML scraper. The same normalized paper schema is used.
-    if journal.get("feed_url") and not journal.get("listing_url"):
-        return scrape_feed(journal)
-
-    papers: list[dict] = []
+def scrape_listing(journal: dict, papers: list[dict]) -> None:
+    """Append listing rows as pages succeed, preserving partial results on failure."""
     seen_urls: set[str] = set()
     reached_cutoff = False
 
@@ -234,6 +241,8 @@ def scrape_journal(journal: dict) -> list[dict]:
         url = f'{journal["listing_url"]}?{query}'
         soup = BeautifulSoup(fetch(url), "html.parser")
         links = soup.select('a[href*="/articles/"]')
+        if page == 1 and not links:
+            raise ValueError("No article links on first listing page (possibly an interstitial)")
         page_items = 0
 
         for link in links:
@@ -288,42 +297,145 @@ def scrape_journal(journal: dict) -> list[dict]:
             break
         time.sleep(0.35)
 
-    # Nature's listing HTML can occasionally be replaced by a cookie/bot page.
-    # Its own RSS feed is merged every time, so direct publisher coverage remains
-    # available even when that happens.
-    papers.extend(scrape_feed(journal))
-    return list({paper["doi"] or paper["url"]: paper for paper in papers}.values())
+
+@dataclass
+class JournalRefresh:
+    papers: list[dict] = field(default_factory=list)
+    successful_sources: list[str] = field(default_factory=list)
+    source_errors: dict[str, str] = field(default_factory=dict)
+
+
+def paper_key(paper: dict) -> str:
+    return paper.get("doi") or paper.get("url") or paper.get("id")
+
+
+def merge_paper(preferred: dict, other: dict) -> dict:
+    """Keep the preferred record, including its freshness; fill metadata gaps."""
+    merged = dict(preferred)
+    for key in ("doi", "title", "abstract", "url", "published", "image_url"):
+        if not merged.get(key) and other.get(key):
+            merged[key] = other[key]
+    return merged
+
+
+def scrape_journal(journal: dict) -> JournalRefresh:
+    result = JournalRefresh()
+    # Even after an HTTP error or partial listing, try the journal's own RSS.
+    if journal.get("listing_url"):
+        try:
+            scrape_listing(journal, result.papers)
+            result.successful_sources.append("html")
+        except Exception as error:
+            result.source_errors["html"] = f"{type(error).__name__}: {error}"
+    try:
+        result.papers.extend(scrape_feed(journal))
+        result.successful_sources.append("rss")
+    except Exception as error:
+        result.source_errors["rss"] = f"{type(error).__name__}: {error}"
+
+    unique: dict[str, dict] = {}
+    for paper in result.papers:
+        key = paper_key(paper)
+        unique[key] = merge_paper(unique[key], paper) if key in unique else paper
+    result.papers = list(unique.values())
+    return result
+
+
+def within_index_window(paper: dict) -> bool:
+    published = parse_date(paper.get("published"))
+    return published is None or published >= CUTOFF
+
+
+def refresh_journal(journal: dict, previous: dict, prior_rows: list[dict], now: str) -> tuple[list[dict], dict]:
+    result = scrape_journal(journal)
+    journal_id = journal["id"]
+    old_status = previous.get("journal_status", {}).get(journal_id, {})
+    # Legacy snapshots did not track refresh timestamps per journal. A dated
+    # successful journal may use that snapshot timestamp, never a failed one.
+    legacy_success = (
+        previous.get("generated_at")
+        if journal_id in previous.get("latest_by_journal", {})
+        and journal_id not in previous.get("errors", {}) else None
+    )
+    last_success = old_status.get("last_success_at") or legacy_success
+    last_complete = old_status.get("last_complete_at") or legacy_success
+    old_by_key = {paper_key(paper): paper for paper in prior_rows}
+    fresh: dict[str, dict] = {}
+    for paper in result.papers:
+        key = paper_key(paper)
+        item = merge_paper(paper, old_by_key.get(key, {}))
+        item.pop("stale", None)
+        fresh[key] = item
+
+    rows = dict(fresh)
+    retained = 0
+    if result.source_errors:
+        # A feed can be shorter than the HTML listing. Do not erase its
+        # older coverage on partial refresh or when both sources fail.
+        for key, paper in old_by_key.items():
+            if key not in rows and within_index_window(paper):
+                rows[key] = {**paper, "stale": True}
+                retained += 1
+
+    if result.successful_sources:
+        last_success = now
+    if not result.source_errors:
+        status = "ok"
+        last_complete = now
+    elif result.successful_sources or fresh:
+        status = "degraded"
+    else:
+        status = "stale" if retained else "failed"
+
+    return list(rows.values()), {
+        "status": status,
+        "checked_at": now,
+        "last_success_at": last_success,
+        "last_complete_at": last_complete,
+        "successful_sources": result.successful_sources,
+        "source_errors": result.source_errors,
+        "fresh_count": len(fresh),
+        "retained_count": retained,
+    }
 
 
 def main() -> None:
     journals = json.loads(JOURNALS_PATH.read_text(encoding="utf-8"))
-    existing_images: dict[str, str] = {}
+    previous: dict = {}
     if OUTPUT_PATH.exists():
         try:
             previous = json.loads(OUTPUT_PATH.read_text(encoding="utf-8"))
-            existing_images = {
-                paper.get("doi") or paper.get("url") or paper.get("id"): paper.get("image_url", "")
-                for paper in previous.get("papers", [])
-                if paper.get("image_url")
-            }
         except (OSError, ValueError, TypeError):
-            existing_images = {}
+            previous = {}
+    previous_by_journal: dict[str, list[dict]] = {}
+    existing_images: dict[str, str] = {}
+    for paper in previous.get("papers", []):
+        previous_by_journal.setdefault(paper.get("journal_id"), []).append(paper)
+        if paper.get("image_url"):
+            existing_images[paper_key(paper)] = paper["image_url"]
+
     all_papers: list[dict] = []
     latest: dict[str, str] = {}
     errors: dict[str, str] = {}
+    journal_status: dict[str, dict] = {}
 
     for journal in journals:
+        journal_id = journal["id"]
         print(f'Checking {journal["title"]}…', flush=True)
-        try:
-            papers = scrape_journal(journal)
-            all_papers.extend(papers)
-            dates = [paper["published"] for paper in papers if paper["published"]]
-            if dates:
-                latest[journal["id"]] = max(dates)
-            print(f'  {len(papers)} papers collected', flush=True)
-        except Exception as error:
-            errors[journal["id"]] = f"{type(error).__name__}: {error}"
-            print(f"  failed: {errors[journal['id']]}", flush=True)
+        rows, status = refresh_journal(
+            journal, previous, previous_by_journal.get(journal_id, []),
+            datetime.now(timezone.utc).isoformat(),
+        )
+        journal_status[journal_id] = status
+        all_papers.extend(rows)
+        dates = [paper["published"] for paper in rows if paper.get("published")]
+        if dates:
+            latest[journal_id] = max(dates)
+        if status["source_errors"]:
+            errors[journal_id] = "; ".join(f"{source}: {error}" for source, error in status["source_errors"].items())
+        print(f'  {status["status"]}: {status["fresh_count"]} fresh, {status["retained_count"]} retained', flush=True)
+        for source, error in status["source_errors"].items():
+            print(f"  {source} failed: {error}", flush=True)
 
     if BACKFILL_PATH.exists():
         backfill = json.loads(BACKFILL_PATH.read_text(encoding="utf-8"))
@@ -335,7 +447,12 @@ def main() -> None:
                 paper["image_url"] = paper.get("image_url") or image_url
             all_papers.append(paper)
 
-    deduplicated = {paper["doi"] or paper["url"]: paper for paper in all_papers}
+    # Scraped or retained records precede backfill, which may fill missing
+    # metadata but must not overwrite the status of an existing record.
+    deduplicated: dict[str, dict] = {}
+    for paper in all_papers:
+        key = paper_key(paper)
+        deduplicated[key] = merge_paper(deduplicated[key], paper) if key in deduplicated else paper
     papers = sorted(deduplicated.values(), key=lambda paper: paper["published"], reverse=True)
     enrich_recent_images(papers, existing_images)
     payload = {
@@ -343,6 +460,7 @@ def main() -> None:
         "source": "Direct publisher journal and article pages",
         "latest_by_journal": latest,
         "errors": errors,
+        "journal_status": journal_status,
         "papers": papers,
     }
     OUTPUT_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
